@@ -1010,7 +1010,7 @@ R.outlook = function (root) {
   if ((O.values || []).some(function (v) { return v != null; })) {
     var c7 = add(root, el('div', 'card'));
     add(c7, el('h2', null, 'What each ' + O.draftYear + ' 1st-round pick is worth'));
-    add(c7, el('p', 'note', 'From the league trade-value chart, so you can see what moving up or down a slot means.')).style.margin = '-6px 0 10px';
+    add(c7, el('p', 'note', 'From the league trade-value chart, which prices 1st-rounders in three tiers: early (1.01-1.04), middle (1.05-1.08) and late (1.09-1.12). Moving across a tier line is what changes a pick\'s value.')).style.margin = '-6px 0 10px';
     var chips = add(c7, el('div', 'ochips'));
     O.values.forEach(function (v, i) { if (v == null) return; var d = add(chips, el('div', 'otile')); add(d, el('div', 'ov', Number(v).toLocaleString())); add(d, el('div', 'ok', '1.' + (i < 9 ? '0' : '') + (i + 1))); });
   }
