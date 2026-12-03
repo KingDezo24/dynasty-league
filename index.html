@@ -85,6 +85,7 @@ html[data-theme=light] .card:before{display:none}
 ul.tips{margin:0;padding-left:18px;color:var(--ink2)}
 ul.tips li{margin:5px 0}
 p.note{color:var(--muted);font-size:13px;margin:10px 0 0}
+.story{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--accent);padding:11px 13px;border-radius:10px;margin:12px 0 0;color:var(--ink2)}.story .storyhead{font-weight:700;color:var(--ink);margin-bottom:6px}.story ul{margin:0;padding-left:18px}.story li{margin:5px 0;line-height:1.45}
 p.watch{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--accent);padding:11px 13px;border-radius:10px;margin:12px 0 0;color:var(--ink2)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 select,input[type=search],.form input,.form textarea,.form select{font:inherit;font-size:14px;padding:8px 11px;border:1px solid var(--line2);border-radius:10px;background:var(--card2);color:var(--ink);max-width:100%;outline:none;transition:border-color .15s,box-shadow .15s}
@@ -653,6 +654,13 @@ function table(header, rows, opt) {
   return box;
 }
 
+function storyBox(host, b) {
+  var bx = add(host, el('div', 'story'));
+  if (b.head) add(bx, el('div', 'storyhead', b.head));
+  var ul = add(bx, el('ul'));
+  (b.lines || []).forEach(function (l) { add(ul, el('li', null, l)); });
+  return bx;
+}
 function renderBlocks(root, blocks, cfg) {
   cfg = cfg || {};
   var ti = 0, card = null;
@@ -670,6 +678,7 @@ function renderBlocks(root, blocks, cfg) {
     }
     var host = card || root;
     if (b.t === 'text') {
+      if (b.kind === 'story') { storyBox(host, b); return; }
       if (b.lines.length > 1 || String(b.lines[0]).indexOf('• ') === 0) {
         var ul = add(host, el('ul', 'tips'));
         b.lines.forEach(function (l) { add(ul, el('li', null, String(l).replace(/^• /, ''))); });
@@ -762,7 +771,8 @@ R.home = function (root) {
     var h3 = add(c3, el('h2', null, gm.title));
     add(h3, el('span', 'pill', '★ Game of the week'));
     if (gm.table) add(c3, table(gm.table.header.slice(0, 7), gm.table.rows.map(function (r) { return r.slice(0, 7); }), { num: gm.table.num, bold: [0] }));
-    if (gm.watch) add(c3, el('p', 'watch', gm.watch));
+    if (gm.story) storyBox(c3, gm.story);
+    else if (gm.watch) add(c3, el('p', 'watch', gm.watch));
   }
   var c4 = add(g, el('div', 'card'));
   add(c4, el('h2', null, 'League at a glance'));
@@ -837,7 +847,7 @@ function gameOfWeek() {
     if (bl[i].t === 'h' && bl[i].text.indexOf('★') >= 0) {
       out = { title: bl[i].text.replace(/ +★ Game of the week/, '').replace(/^Game [0-9]+: /, '') };
       if (bl[i + 1] && bl[i + 1].t === 'table') out.table = bl[i + 1];
-      if (bl[i + 2] && bl[i + 2].t === 'text') out.watch = bl[i + 2].lines[0];
+      if (bl[i + 2] && bl[i + 2].t === 'text') { if (bl[i + 2].kind === 'story') out.story = bl[i + 2]; else out.watch = bl[i + 2].lines[0]; }
       break;
     }
   }
