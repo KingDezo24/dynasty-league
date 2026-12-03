@@ -86,6 +86,9 @@ ul.tips{margin:0;padding-left:18px;color:var(--ink2)}
 ul.tips li{margin:5px 0}
 p.note{color:var(--muted);font-size:13px;margin:10px 0 0}
 .story{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--accent);padding:11px 13px;border-radius:10px;margin:12px 0 0;color:var(--ink2)}.story .storyhead{font-weight:700;color:var(--ink);margin-bottom:6px}.story ul{margin:0;padding-left:18px}.story li{margin:5px 0;line-height:1.45}
+.otiles,.ochips{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:4px 0 6px}.otile{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;text-align:center}.otile .ov{font:700 18px Inter,sans-serif;color:var(--ink)}.otile .ok{font-size:12px;color:var(--muted);margin-top:2px}
+table.heat{border-collapse:collapse;width:100%;font-size:13px}table.heat th{font:600 11px Inter,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}table.heat td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}table.heat td.lead{text-align:left;font-weight:600}table.heat tr.mine td.lead{color:var(--accent)}table.heat tr.mine td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+.obracket{display:grid;grid-template-columns:1fr 1fr;gap:12px}.oround{font:600 11px Inter,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}.omatch{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px;display:grid;gap:4px;background:var(--card2)}@media (max-width:640px){.obracket{grid-template-columns:1fr}}
 p.watch{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--accent);padding:11px 13px;border-radius:10px;margin:12px 0 0;color:var(--ink2)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 select,input[type=search],.form input,.form textarea,.form select{font:inherit;font-size:14px;padding:8px 11px;border:1px solid var(--line2);border-radius:10px;background:var(--card2);color:var(--ink);max-width:100%;outline:none;transition:border-color .15s,box-shadow .15s}
@@ -446,7 +449,7 @@ function runner() {
   return o;
 }
 function saveCache() { if (!IN_GAS && D && D.meta) { try { localStorage.setItem('dl-cache', JSON.stringify({ data: D, live: LIVE })); } catch (e) {} } }
-var PAGES = [['home','Home'],['standings','Standings'],['power','Power Rankings'],['matchups','Matchups'],['odds','Playoff Odds'],['charts','Charts'],['club','Clubhouse'],['picks','Draft Picks'],['drafts','Draft History'],['trades','Trades'],['records','Records'],['history','History'],['rules','Rulebook'],['votes','Rule Changes'],['league','League Info']];
+var PAGES = [['home','Home'],['standings','Standings'],['power','Power Rankings'],['matchups','Matchups'],['odds','Playoff Odds'],['outlook','Seeding & Picks'],['charts','Charts'],['club','Clubhouse'],['picks','Draft Picks'],['drafts','Draft History'],['trades','Trades'],['records','Records'],['history','History'],['rules','Rulebook'],['votes','Rule Changes'],['league','League Info']];
 var CLUB = [
   ['belt', 'The Belt', 'A title belt that changes hands every time the holder loses.', 'belt'],
   ['doors', 'Sliding Doors', 'Every trade replayed as if it never happened.', 'doors'],
@@ -887,6 +890,132 @@ R.power = function (root) {
 
 R.matchups = function (root) { renderBlocks(root, D.tabs.matchups, { eyebrow: 'This week', table: function () { return { bold: [0] }; } }); };
 
+/* ---- Seeding & Picks: every team's playoff seed and draft pick implications ---- */
+function pctTxt(v) { return v == null ? '—' : (v >= 99.95 ? '100%' : v > 0 && v < 0.1 ? '<0.1%' : (Math.round(v * 10) / 10) + '%'); }
+function heatGrid(header, rows, opt) {
+  opt = opt || {};
+  var box = el('div', 'scroll'), t = add(box, el('table', 'heat')), thr = add(add(t, el('thead')), el('tr'));
+  header.forEach(function (h) { add(thr, el('th', null, h)); });
+  var tb = add(t, el('tbody'));
+  rows.forEach(function (r) {
+    var tr = add(tb, el('tr', r.mine ? 'mine' : ''));
+    r.cells.forEach(function (c, i) {
+      var td = add(tr, el('td', i < (opt.lead || 1) ? 'lead' : 'num'));
+      if (typeof c === 'number' && i >= (opt.lead || 1) && !(opt.plain || []).includes(i)) {
+        td.textContent = c >= 0.05 ? pctTxt(c) : '';
+        if (c > 0) { td.style.background = 'color-mix(in srgb, var(--accent) ' + Math.max(6, Math.round(c * 0.85)) + '%, transparent)'; if (c >= 55) td.style.color = '#fff'; }
+      } else td.textContent = c == null ? '' : appText(String(c));
+    });
+  });
+  return box;
+}
+R.outlook = function (root) {
+  var O = D.outlook;
+  pageHead(root, 'Seeding & Picks', 'Where every team stands for a playoff seed and a draft pick, what each one needs, and who to root for this week.',
+    O ? (O.left ? 'Week ' + O.week + ' · ' + O.left + (O.left === 1 ? ' regular-season week left' : ' regular-season weeks left') : 'Regular season complete') + ' · from ' + Number(O.sims).toLocaleString() + ' simulations · last synced ' + D.meta.synced : 'Last synced ' + D.meta.synced, 'Playoffs & draft');
+  if (!O || !O.teams || !O.teams.length) { add(root, el('p', 'empty', 'This page fills in once Week 1 is final, and returns next season after the championship.')); return; }
+  var teams = O.teams.slice().sort(function (a, b) { return (a.seedNow || 99) - (b.seedNow || 99) || b.po - a.po || a.expPick - b.expPick; });
+  var meOwner = (LIVE && LIVE.me && LIVE.me.owner) || '';
+  var pickOwner = load('dl-outlook') || meOwner || teams[0].owner;
+  var T = teams.filter(function (t) { return t.owner === pickOwner; })[0] || teams[0];
+
+  // 1. Team picker + your team
+  var c1 = add(root, el('div', 'card'));
+  var bar = add(c1, el('div', 'filters'));
+  var sel = add(bar, el('select'));
+  teams.forEach(function (t) { var o = add(sel, el('option', null, t.owner + ' · ' + t.team)); o.value = t.owner; if (t.owner === T.owner) o.selected = true; });
+  sel.onchange = function () { store('dl-outlook', sel.value); show('outlook', true); };
+  add(c1, el('h2', null, T.team + ' (' + T.owner + ')'));
+  add(c1, el('p', 'note', T.rec + ' · ' + T.conf + ' · ' + (T.seedNow ? 'the ' + ordTxt(T.seedNow) + ' seed if the season ended today' : 'out of the playoffs if the season ended today') + ' · Points For ' + T.pf.toFixed(1) + ' · Max PF ' + T.max.toFixed(1))).style.margin = '-6px 0 12px';
+  var tiles = add(c1, el('div', 'otiles'));
+  [['Playoffs', pctTxt(T.po)], ['Top-4 seed', pctTxt(T.t4)], ['Bye', pctTxt(T.bye)], ['Title', pctTxt(T.title)], ['Avg draft pick', T.expPick.toFixed(1)]].forEach(function (x) {
+    var d = add(tiles, el('div', 'otile')); add(d, el('div', 'ov', x[1])); add(d, el('div', 'ok', x[0]));
+  });
+  add(c1, el('h3', 'sub3', 'What you need'));
+  var ul = add(c1, el('ul', 'tips'));
+  (T.needs || []).forEach(function (t) { add(ul, el('li', null, t)); });
+  if (T.week) {
+    var w = T.week;
+    add(c1, el('h3', 'sub3', 'This week: vs ' + w.opp + ' (' + w.oppTeam + ')'));
+    add(c1, el('p', 'note', 'Projected ' + w.proj.toFixed(1) + ' to ' + w.oppProj.toFixed(1) + ' with the lineups set right now · win chance ' + pctTxt(w.win) + '.')).style.margin = '0 0 8px';
+    var sum = function (a, i, j) { var t = 0; for (var k = i; k <= j; k++) t += a[k]; return t; };
+    var likely = function (a) { var b = 0; for (var k = 1; k < a.length; k++) if (a[k] > a[b]) b = k; return b ? ordTxt(b) + ' seed (' + pctTxt(a[b]) + ')' : 'Out (' + pctTxt(a[0]) + ')'; };
+    add(c1, table(['If you…', 'Playoffs', 'Top-4 seed', 'Bye', 'Most likely', 'Avg pick'], [
+      ['Win', pctTxt(100 - w.ifW[0]), pctTxt(sum(w.ifW, 1, 4)), pctTxt(sum(w.ifW, 1, 2)), likely(w.ifW), w.pickW == null ? '—' : w.pickW.toFixed(1)],
+      ['Lose', pctTxt(100 - w.ifL[0]), pctTxt(sum(w.ifL, 1, 4)), pctTxt(sum(w.ifL, 1, 2)), likely(w.ifL), w.pickL == null ? '—' : w.pickL.toFixed(1)]
+    ], { bold: [0] }));
+  }
+  if ((T.rootFor || []).length) {
+    add(c1, el('h3', 'sub3', 'Root for this week'));
+    var ul2 = add(c1, el('ul', 'tips'));
+    T.rootFor.forEach(function (t) { add(ul2, el('li', null, t)); });
+  }
+  if ((T.firstRound || []).length && O.left > 0) {
+    add(c1, el('h3', 'sub3', 'First-round outlook'));
+    add(c1, el('p', 'note', T.firstRound.map(function (x) { return (x.team === 'Bye' ? 'Bye' : 'vs ' + x.team) + ' ' + pctTxt(x.pct); }).join(' · ') + ' (top 3 outcomes)')).style.margin = '0';
+  }
+  if ((T.schedule || []).length) {
+    add(c1, el('h3', 'sub3', 'Remaining schedule'));
+    add(c1, table(['Week', 'Opponent', 'Their record', 'Projected'], T.schedule.map(function (g) { return ['Week ' + g.w, g.opp + ' (' + g.oppTeam + ')', g.oppRec, g.proj.toFixed(1) + ' to ' + g.oppProj.toFixed(1)]; }), { bold: [1] }));
+  }
+  add(c1, el('h3', 'sub3', 'Your ' + O.draftYear + ' rookie picks'));
+  if ((T.picks || []).length) add(c1, table(['Projected pick', 'Whose pick', 'Trade value'], T.picks.map(function (p) { return [p.slot, p.from, p.value == null ? '—' : Number(p.value).toLocaleString()]; }), { bold: [0] }));
+  else add(c1, el('p', 'note', 'You do not own any ' + O.draftYear + ' rookie picks right now.'));
+  if (T.firstOwner) add(c1, el('p', 'meta', 'Your own 1st-round pick belongs to ' + T.firstOwner + '.')).style.marginTop = '8px';
+  add(c1, el('p', 'meta', 'Projected picks use each original team\'s most likely draft slot. Trade values come from the league trade-value chart.')).style.marginTop = '6px';
+
+  // 2. Seed odds grid
+  var c2 = add(root, el('div', 'card'));
+  add(c2, el('h2', null, 'Seed odds'));
+  add(c2, el('p', 'note', 'Each team\'s chance of finishing at every seed. Seeds 1-2 are the conference winners (bye), 3-4 the best remaining records, 5-6 the most Points For among the rest (Rules 4.3-4.5).')).style.margin = '-6px 0 10px';
+  add(c2, heatGrid(['Team', 'Now', '1', '2', '3', '4', '5', '6', 'Out'], teams.map(function (t) {
+    return { mine: t.owner === T.owner, cells: [t.owner, t.seedNow ? String(t.seedNow) : '–'].concat(t.seed.slice(1)).concat([t.seed[0]]) };
+  }), { lead: 2 }));
+
+  // 3. Draft pick odds grid
+  var c3 = add(root, el('div', 'card'));
+  add(c3, el('h2', null, O.draftYear + ' draft pick odds'));
+  add(c3, el('p', 'note', 'Where each team\'s own pick is likely to land. Picks 1-6 go to the non-playoff teams by lowest Max PF (Rule 7.2); 7-12 by playoff finish, champion last. "Owned by" shows who actually holds that team\'s 1st-rounder.')).style.margin = '-6px 0 10px';
+  var dteams = O.teams.slice().sort(function (a, b) { return a.expPick - b.expPick; });
+  add(c3, heatGrid(['Team', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'Avg', 'Owned by'], dteams.map(function (t) {
+    return { mine: t.owner === T.owner, cells: [t.owner].concat(t.pick).concat([t.expPick.toFixed(1), t.firstOwner || 'Own']) };
+  }), { lead: 1 }));
+
+  // 4. Points For race
+  if ((O.pfRace || []).length && O.left > 0) {
+    var c4 = add(root, el('div', 'card'));
+    add(c4, el('h2', null, 'Points For race (seeds 5-6)'));
+    add(c4, el('p', 'note', 'After the conference winners and the two best remaining records, the last two spots go to the most Points For. Gap is how far each team trails the team above it.')).style.margin = '-6px 0 10px';
+    add(c4, table(['Team', 'Owner', 'Record', 'Points For', 'Gap', 'Now', 'Playoffs'], O.pfRace.map(function (r) { return [r.team, r.owner, r.rec, r.pf.toFixed(1), r.gap == null ? '—' : '−' + r.gap.toFixed(1), r.inNow ? 'In' : 'Out', pctTxt(r.po)]; }), { bold: [0] }));
+  }
+  // 5. Max PF race
+  if ((O.maxRace || []).length) {
+    var c5 = add(root, el('div', 'card'));
+    add(c5, el('h2', null, 'Max PF race (picks 1-' + O.maxRace.length + ')'));
+    add(c5, el('p', 'note', 'Teams outside the playoffs pick by lowest Max PF: lower is better. Gap is how far each team sits above the pick ahead of it.')).style.margin = '-6px 0 10px';
+    add(c5, table(['Pick', 'Team', 'Owner', 'Max PF', 'Gap', '1st owned by', 'Trade value'], O.maxRace.map(function (r) { return ['1.' + (r.pick < 10 ? '0' : '') + r.pick, r.team, r.owner, r.max.toFixed(1), r.gap == null ? '—' : '+' + r.gap.toFixed(1), r.owned, r.value == null ? '—' : Number(r.value).toLocaleString()]; }), { bold: [1] }));
+  }
+  // 6. Bracket if the season ended today
+  if (O.bracket) {
+    var c6 = add(root, el('div', 'card'));
+    add(c6, el('h2', null, O.left ? 'Bracket if the season ended today' : 'Playoff bracket'));
+    var B = O.bracket.seeds, nmS = function (k) { var s = B[k - 1]; return '(' + k + ') ' + s.team + ' · ' + s.owner + ' ' + s.rec; };
+    var g = add(c6, el('div', 'obracket'));
+    var col1 = add(g, el('div')); add(col1, el('div', 'oround', 'Round 1'));
+    [[3, 6], [4, 5]].forEach(function (p) { var m = add(col1, el('div', 'omatch')); add(m, el('div', null, nmS(p[0]))); add(m, el('div', null, nmS(p[1]))); });
+    var col2 = add(g, el('div')); add(col2, el('div', 'oround', 'Semifinals'));
+    [[1, '4/5 winner'], [2, '3/6 winner']].forEach(function (p) { var m = add(col2, el('div', 'omatch')); add(m, el('div', null, nmS(p[0]))); add(m, el('div', 'meta', 'vs the ' + p[1])); });
+  }
+  // 7. Pick values
+  if ((O.values || []).some(function (v) { return v != null; })) {
+    var c7 = add(root, el('div', 'card'));
+    add(c7, el('h2', null, 'What each ' + O.draftYear + ' 1st-round pick is worth'));
+    add(c7, el('p', 'note', 'From the league trade-value chart, so you can see what moving up or down a slot means.')).style.margin = '-6px 0 10px';
+    var chips = add(c7, el('div', 'ochips'));
+    O.values.forEach(function (v, i) { if (v == null) return; var d = add(chips, el('div', 'otile')); add(d, el('div', 'ov', Number(v).toLocaleString())); add(d, el('div', 'ok', '1.' + (i < 9 ? '0' : '') + (i + 1))); });
+  }
+};
+function ordTxt(n) { var v = n % 100; return n + ((v > 10 && v < 14) ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] || 'th')); }
 R.odds = function (root) { renderBlocks(root, D.tabs.odds, { eyebrow: 'Projections', table: function () { return { heat: { 6: 'blue', 7: 'blue', 9: 'blue', 10: 'orange' }, bold: [1] }; } }); };
 
 function chartCard(root, title, note, cfg, height) {
